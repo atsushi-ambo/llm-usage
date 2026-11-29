@@ -2,6 +2,8 @@
 
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from llm_usage.burnrate import (
     enrich_quota_dict,
     infer_window_seconds,
@@ -38,6 +40,11 @@ def test_exhausted():
     assert p is not None
     assert p.hits_label == "exhausted"
     assert p.remaining_percent == 0
+
+
+@pytest.mark.parametrize("used_percent", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_usage_has_no_projection(used_percent):
+    assert project_burn(used_percent, window_seconds=18000, now=NOW) is None
 
 
 def test_idle_zero_usage():

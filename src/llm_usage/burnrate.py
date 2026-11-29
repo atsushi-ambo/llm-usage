@@ -7,6 +7,7 @@ linear burn rate and project exhaustion. Pure functions — compute at
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -139,14 +140,17 @@ def project_burn(
 
     Requires enough signal to know how long the window has been open
     (period_start, window_seconds + resets_at, or a parseable label + resets_at).
-    Returns None when used% is missing.
+    Returns None when used% is missing or invalid.
     """
     if used_percent is None:
         return None
     try:
-        used = max(0.0, min(100.0, float(used_percent)))
+        used = float(used_percent)
     except (TypeError, ValueError):
         return None
+    if not math.isfinite(used):
+        return None
+    used = max(0.0, min(100.0, used))
 
     now_dt = now or datetime.now(timezone.utc)
     if now_dt.tzinfo is None:
