@@ -153,14 +153,14 @@ def run_scheduled_report(schedule: ScheduledReport) -> AggregateReport:
     report = collect_all_cached(settings, days=schedule.days, force_refresh=True)
 
     now = datetime.now(timezone.utc)
-    schedule.last_run = now
-    schedule.next_run = calculate_next_run(schedule.frequency, now)
-    save_schedule(schedule)
-
     output_dir = _schedules_dir() / "exports"
     timestamp = now.strftime("%Y%m%d_%H%M%S")
     output_path = output_dir / f"{schedule.name}_{timestamp}.{schedule.export_format}"
     export_report(report, schedule.export_format, output_path)
+
+    schedule.last_run = now
+    schedule.next_run = calculate_next_run(schedule.frequency, now)
+    save_schedule(schedule)
     return report
 
 
