@@ -1,6 +1,11 @@
 """Tests for scheduled reports system."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+
+import pytest
+
+from llm_usage import scheduler
+from llm_usage.models import AggregateReport
 from llm_usage.scheduler import (
     ScheduleFrequency,
     ScheduledReport,
@@ -122,3 +127,33 @@ def test_list_schedules():
     # Cleanup
     delete_schedule("test_list_1")
     delete_schedule("test_list_2")
+
+
+def test_schedule_advances_only_after_successful_export(isolated_cache_dir, monkeypatch):
+    day = date(2024, 1, 1)
+    report = AggregateReport(period_start=day, period_end=day)
+    monkeypatch.setattr(scheduler, "load_settings", lambda: None)
+    monkeypatch.setattr(scheduler, "collect_all_cached", lambda *args, **kwargs: report)
+
+    schedule = ScheduledReport("test_export", ScheduleFrequency.DAILY)
+    next_run = datetime(2024, 1, 2, tzinfo=timezone.utc)
+    schedule.next_run = next_run
+    save_schedule(schedule)
+    exports = isolated_cache_dir / "schedules" / "exports"
+    exports.touch()
+
+    with pytest.raises(FileExistsError):
+        scheduler.run_scheduled_report(schedule)
+
+    saved = load_schedule(schedule.name)
+    assert saved is not None
+    assert saved.last_run is schedule.last_run is None
+    assert saved.next_run == schedule.next_run == next_run
+
+    exports.unlink()
+    assert scheduler.run_scheduled_report(schedule) is report
+    assert len(list(exports.glob("test_export_*.csv"))) == 1
+    saved = load_schedule(schedule.name)
+    assert saved is not None
+    assert saved.last_run is not None
+    assert saved.next_run == calculate_next_run(schedule.frequency, saved.last_run)
